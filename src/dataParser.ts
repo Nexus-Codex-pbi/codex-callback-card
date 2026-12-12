@@ -1,4 +1,5 @@
 import powerbi from "powerbi-visuals-api";
+import { limitRows } from "./rowLimit";
 import DataView = powerbi.DataView;
 
 export interface CallbackPanel {
@@ -22,6 +23,8 @@ export interface CallbackPanel {
 
 export interface CallbackData {
     panels: CallbackPanel[];
+    /** 1180.2.4 Many Rows: panels received before the draw limit (panels.length when not limited). */
+    receivedPanels: number;
 }
 
 export function parseDataView(dv: DataView): CallbackData | null {
@@ -94,5 +97,7 @@ export function parseDataView(dv: DataView): CallbackData | null {
         });
     }
 
-    return { panels };
+    // 1180.2.4 Many Rows (src/rowLimit.ts): only the first ROW_RENDER_LIMIT panels in display order are drawn.
+    const limited = limitRows(panels);
+    return { panels: limited.rows, receivedPanels: limited.total };
 }

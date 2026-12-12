@@ -1,3 +1,4 @@
 {
+    "Visual_RowLimit": "Showing the first {0} of {1} rows.",
   "Visual_Short_Description": "Side-by-side comparison panels with headline metric, supporting values, and highlight accent."
 }

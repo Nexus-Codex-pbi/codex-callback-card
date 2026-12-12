@@ -569,6 +569,18 @@ export class Visual implements IVisual {
             .style("min-height", "min-content")
             .style("box-sizing", "border-box");
 
+        // 1180.2.4 Many Rows: more panels were received than are drawn; say so after the last panel.
+        if (data.receivedPanels > data.panels.length) {
+            const count = (v: number): string => v.toLocaleString(this.host?.locale || undefined);
+            this.rootDiv.append("div")
+                .classed("cb-row-limit-notice", true)
+                .style("font-size", "11px")
+                .style("padding", "6px 2px 4px")
+                .style("color", detailColor)
+                .text(this.localizationManager.getDisplayName("Visual_RowLimit")
+                    .replace("{0}", count(data.panels.length)).replace("{1}", count(data.receivedPanels)));
+        }
+
         // Trim the per-panel motion memory when the panel count shrinks.
         this.lastDisplayValues.length = Math.min(this.lastDisplayValues.length, data.panels.length);
 
