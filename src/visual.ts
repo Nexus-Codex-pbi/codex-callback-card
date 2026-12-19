@@ -13,7 +13,7 @@ import VisualTooltipDataItem = powerbi.extensibility.VisualTooltipDataItem;
 import ILocalizationManager = powerbi.extensibility.ILocalizationManager;
 import DataView = powerbi.DataView;
 
-import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
+import { PaneFormattingService } from "./paneLayout";
 import { VisualFormattingSettingsModel, CallbackCardSettings, alignSelfFor, textAlignFor } from "./settings";
 import { parseDataView, CallbackData, CallbackPanel } from "./dataParser";
 
@@ -50,7 +50,7 @@ export class Visual implements IVisual {
     private host: IVisualHost;
     private target: HTMLElement;
     private formattingSettings: VisualFormattingSettingsModel;
-    private formattingSettingsService: FormattingSettingsService;
+    private formattingSettingsService: PaneFormattingService;
     private events: IVisualEventService;
     private selectionManager: ISelectionManager;
     private localizationManager: ILocalizationManager;
@@ -131,7 +131,7 @@ export class Visual implements IVisual {
         this.selectionManager = this.host.createSelectionManager();
         this.tooltipService = options.host.tooltipService;
         this.localizationManager = this.host.createLocalizationManager();
-        this.formattingSettingsService = new FormattingSettingsService();
+        this.formattingSettingsService = new PaneFormattingService();
         // NEXUS cycle-02 §F7: update() returns early when no dataView has
         // arrived (landing state), so getFormattingModel() used to hand the
         // SDK an undefined model and throw "Cannot read properties of

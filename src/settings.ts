@@ -11,6 +11,7 @@ import { LicenceSettings } from "./shared/licenceSettings";
 import { alignSlice, alignSelfFor, textAlignFor, makeFontControl } from "./shared/textFormatting";
 import { CardSignatureSettings } from "./shared/cardSignatureSettings";
 import { BorderSettings } from "./shared/borderSettings";
+import { groupFromCard, groupFromSlices, PaneCard } from "./paneLayout";
 
 const ConstantOrRule = powerbi.VisualEnumerationInstanceKinds.ConstantOrRule;
 
@@ -232,9 +233,25 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
 
     licence = new LicenceSettings();
 
-    cards = [this.titleSettings, this.callbackCardCard, this.background,
-        this.codexTheme, this.cardSignature, this.visualBorder,
-
-        this.licence
-    ];
+    // Grouped Format pane (#1184 standard, required for every submission from 2026-12-18): Appearance (Theme first) >
+    // Chart settings > Licence. Pane-only: paneLayout.ts pins every slice to the capabilities object it has always
+    // lived on, so saved reports bind exactly as on 1.1.0.32 (tests/pane_pairs.cjs).
+    appearanceCard = new PaneCard("appearance", "Appearance", [
+        groupFromCard(this.codexTheme, { name: "appearanceTheme", displayName: "Theme" }),
+        groupFromCard(this.titleSettings, { name: "appearanceTitle", toggle: this.titleSettings.showTitle }),
+        groupFromCard(this.background, { name: "appearanceBackground" }),
+        groupFromCard(this.visualBorder, { name: "appearanceBorder" }),
+        groupFromCard(this.cardSignature, { name: "appearanceCornerAccents" }),
+    ]);
+    chartSettingsCard = new PaneCard("chartSettings", "Chart settings", [
+        groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.layout, c.panelBackground, c.panelRadius, c.panelPadding, c.panelGap]; },
+            { name: "chartPanels", displayName: "Panels" }),
+        groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.rateFont, c.rateAlign, c.rateFormatString, c.rateColor1, c.rateColor2]; },
+            { name: "chartHeadline", displayName: "Headline" }),
+        groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.labelFont, c.labelAlign, c.labelColor, c.detailFont, c.detailAlign, c.detailColor]; },
+            { name: "chartLabels", displayName: "Labels and detail" }),
+        groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.showMetric1, c.showMetric3, c.showHighlightValue, c.showDeltaChip, c.lostRevenueColor]; },
+            { name: "chartMetrics", displayName: "Metrics" }),
+    ]);
+    cards: formattingSettings.Cards[] = [this.appearanceCard, this.chartSettingsCard, this.licence];
 }
