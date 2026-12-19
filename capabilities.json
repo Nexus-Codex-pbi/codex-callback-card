@@ -404,6 +404,21 @@
           },
           "displayName": "Show Delta Chip"
         },
+        "view": {
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Current",
+                "value": "current"
+              },
+              {
+                "displayName": "Compare",
+                "value": "compare"
+              }
+            ]
+          },
+          "displayName": "View"
+        },
         "layout": {
           "type": {
             "enumeration": [

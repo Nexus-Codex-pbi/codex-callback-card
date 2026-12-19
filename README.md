@@ -48,6 +48,7 @@ Side-by-side metric panels comparing callback rates across time windows with hea
 - **Show Metric1**: Toggle visibility of the first supporting metric.
 - **Show Metric3**: Toggle visibility of the third supporting metric.
 - **Show Highlight Value**: Toggle visibility of the highlight (lost revenue) metric.
+- **View** (Chart settings > Panels): **Current** (default) or **Compare**. Compare shows one tile per panel with its headline and, when Metric 1 and Metric 2 are both bound and form a valid fraction, "count of cohort" (for example "32 of 180"). Below the tiles it shows the difference between the first and last panel once: in percentage points for a percent headline, with "N more" only when both cohorts are the same size, and both cohort sizes when they differ. Nothing is inferred from the rate.
 - **Layout**: Choose **Horizontal** (side-by-side panels) or **Vertical** (stacked panels).
 - **Label Color**: Color for metric labels.
 - **Detail Color**: Color for metric values.

@@ -156,6 +156,18 @@ export class CallbackCardSettings extends FormattingSettingsCard {
         value: true,
     });
 
+    // Compare view (#1195, Lyra's concept): opt-in; Current is the default, so a report saved before this setting
+    // existed (no saved value) renders exactly as 1.1.0.33.
+    view = new formattingSettings.ItemDropdown({
+        name: "view",
+        displayName: "View",
+        items: [
+            { displayName: "Current", value: "current" },
+            { displayName: "Compare", value: "compare" },
+        ],
+        value: { displayName: "Current", value: "current" },
+    });
+
     // v2 look (01-16): display names match the design board's layout terms;
     // the PERSISTED values ("horizontal"/"vertical") and the default are
     // unchanged, so every saved report's layout choice still resolves (D-16).
@@ -202,6 +214,7 @@ export class CallbackCardSettings extends FormattingSettingsCard {
         this.showMetric3,
         this.showHighlightValue,
         this.showDeltaChip,
+        this.view,
         this.layout,
         this.labelColor,
         this.detailColor,
@@ -244,7 +257,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
         groupFromCard(this.cardSignature, { name: "appearanceCornerAccents" }),
     ]);
     chartSettingsCard = new PaneCard("chartSettings", "Chart settings", [
-        groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.layout, c.panelBackground, c.panelRadius, c.panelPadding, c.panelGap]; },
+        groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.view, c.layout, c.panelBackground, c.panelRadius, c.panelPadding, c.panelGap]; },
             { name: "chartPanels", displayName: "Panels" }),
         groupFromSlices(this.callbackCardCard, () => { const c = this.callbackCardCard; return [c.rateFont, c.rateAlign, c.rateFormatString, c.rateColor1, c.rateColor2]; },
             { name: "chartHeadline", displayName: "Headline" }),

@@ -16,6 +16,7 @@ import DataView = powerbi.DataView;
 import { PaneFormattingService } from "./paneLayout";
 import { VisualFormattingSettingsModel, CallbackCardSettings, alignSelfFor, textAlignFor } from "./settings";
 import { parseDataView, CallbackData, CallbackPanel } from "./dataParser";
+import { buildCompare, viewOf } from "./compareModel";
 
 import * as d3 from "d3";
 
@@ -34,6 +35,18 @@ import { applyBorder } from "./shared/borderSettings";
 import DataViewCategoryColumn = powerbi.DataViewCategoryColumn;
 import { LicenseGate } from "./shared/licensing";
 import { formatModelNumber } from "./shared/numberFormat";
+
+interface CompareStyle {
+    isHorizontal: boolean; panelGap: number; panelPad: number; panelRadius: number;
+    panelPaint: string; panelBg: string; labelColor: string; detailColor: string;
+    labelFontSize: number; labelFontFamily: string; labelWeight: string; labelStyle: string; labelDecoration: string;
+    rateFontSize: number; rateFontFamily: string; rateWeight: string; rateStyle: string; rateDecoration: string;
+    detailFontSize: number; detailFontFamily: string; detailWeight: string; detailStyle: string; detailDecoration: string;
+    hcActive: boolean; hcColor: string; hcBorder: number; neon: boolean; glow: number;
+    rateColorFor: (panel: CallbackPanel, i: number) => string;
+    paneRateHex: (i: number) => string;
+    neonFor: (hex: string) => string;
+}
 
 /** Keep a default's hue where possible, moving only as far as legibility requires. */
 function readableInk(color: string, surface: string, minimum = 4.5): string {
@@ -584,7 +597,26 @@ export class Visual implements IVisual {
         // Trim the per-panel motion memory when the panel count shrinks.
         this.lastDisplayValues.length = Math.min(this.lastDisplayValues.length, data.panels.length);
 
-        data.panels.forEach((panel: CallbackPanel, i: number) => {
+        // Compare view (#1195): opt-in, drawn by drawCompare(); Current (the default) is the forEach below, unchanged.
+        if (viewOf((s.view.value as any)?.value) === "compare") this.drawCompare(container, data, {
+            isHorizontal, panelGap, panelPad, panelRadius, panelPaint, panelBg, labelColor, detailColor,
+            labelFontSize, labelFontFamily, labelWeight, labelStyle, labelDecoration,
+            rateFontSize, rateFontFamily, rateWeight, rateStyle, rateDecoration,
+            detailFontSize, detailFontFamily, detailWeight, detailStyle, detailDecoration,
+            hcActive: hc.active, hcColor: hc.color, hcBorder: hc.borderWidth, neon: codex.neon, glow: codex.glow,
+            rateColorFor: (panel: CallbackPanel, i: number): string => {
+                if (hc.active) return hc.color;
+                const ratePaneHex = s.rateColor1.value?.value ?? "#d4920a";
+                const fx = i === 0
+                    ? this.rateColorHelper?.getColorForMeasure(this.categoricalCategories?.objects?.[panel.categoryIndex], "rate") ?? ratePaneHex
+                    : ratePaneHex;
+                return i === 0 && isFxResolved(fx, ratePaneHex) ? fx : rateColors[i % rateColors.length];
+            },
+            paneRateHex: (i: number): string => i % 2 === 0
+                ? (s.rateColor1.value?.value ?? "#d4920a") : (s.rateColor2.value?.value ?? "#007064"),
+            neonFor: (hex: string): string => neonColorFor(hex, codex),
+        });
+        else data.panels.forEach((panel: CallbackPanel, i: number) => {
             // v3 per-side verdict token — ONE colour drives dot + chip (§2).
             const sideDelta = sideDeltaFor(i, panel.rate);
             const sideBand: Band | null = sideDelta === null ? null : (sideDelta >= 0 ? "success" : "danger");
@@ -925,6 +957,159 @@ export class Visual implements IVisual {
                 { variant: sigResolved.variant, mirror: true, glowMix, cardRadius: panelRadius }
             )
             : null;
+    }
+
+    /** Compare view (#1195, Lyra's concept): one tile per panel (label, the bound headline, "count of cohort" only
+     *  when Metric 1 and Metric 2 make a valid fraction), then the gap between the first and last panel, ONCE.
+     *  Rules live in compareModel.ts; this only draws. Clicks and tooltips are the same as Current. */
+    private drawCompare(container: d3.Selection<HTMLDivElement, unknown, null, undefined>, data: CallbackData, st: CompareStyle): void {
+        const t = (key: string, ...args: string[]): string =>
+            args.reduce((acc, a, k) => acc.replace(`{${k}}`, a), this.localizationManager.getDisplayName(key));
+        const model = buildCompare(data.panels, p => this.headlineFormat(p.rateFormat));
+        container.style("flex-direction", "column").classed("callback-compare", true);
+        const tiles = container.append("div")
+            .attr("class", "callback-compare-tiles")
+            .style("display", "flex")
+            .style("flex-direction", st.isHorizontal ? "row" : "column")
+            .style("flex-wrap", "wrap")
+            .style("gap", `${st.panelGap}px`)
+            .style("flex", "1 1 auto")
+            .style("width", "100%");
+        model.sides.forEach((side, i) => {
+            const panel = side.panel;
+            const tile = tiles.append("div")
+                .attr("class", "callback-card-panel callback-compare-tile")
+                .style("flex", "1 1 0")
+                .style("min-width", "min-content")
+                .style("background", st.panelPaint)
+                .style("border-radius", `${st.panelRadius}px`)
+                .style("padding", `${st.panelPad}px`)
+                .style("display", "flex")
+                .style("flex-direction", "column")
+                .style("justify-content", "center")
+                .style("gap", "6px")
+                .style("box-sizing", "border-box")
+                .style("cursor", "pointer");
+            if (st.hcActive) tile.style("border", `${st.hcBorder}px solid ${st.hcColor}`);
+            const node = tile.node() as HTMLElement;
+            this.ownPanelListener(node, "mousemove", (e: MouseEvent) => {
+                const items = this.panelTooltipItems[i];
+                if (items && items.length > 0) {
+                    this.tooltipService.show({ coordinates: [e.clientX, e.clientY], isTouchEvent: false, dataItems: items,
+                        identities: this.panelSelectionIds[i] ? [this.panelSelectionIds[i]] : [] });
+                }
+            });
+            this.ownPanelListener(node, "mouseleave", () => this.tooltipService.hide({ isTouchEvent: false, immediately: false }));
+            this.ownPanelListener(node, "click", (e: MouseEvent) => {
+                if (this.panelSelectionIds[i]) this.selectionManager.select(this.panelSelectionIds[i], e.ctrlKey || e.metaKey);
+                e.stopPropagation();
+            });
+            tile.append("div")
+                .attr("class", "callback-compare-label")
+                .style("font-size", `${st.labelFontSize}px`)
+                .style("font-family", st.labelFontFamily)
+                .style("font-weight", st.labelWeight)
+                .style("font-style", st.labelStyle)
+                .style("text-decoration", st.labelDecoration)
+                .style("text-transform", "uppercase")
+                .style("letter-spacing", "0.12em")
+                .style("color", st.labelColor)
+                .style("white-space", "nowrap")
+                .style("overflow", "hidden")
+                .style("text-overflow", "ellipsis")
+                .text(panel.window);
+            if (panel.rate !== null) {
+                const ink = st.rateColorFor(panel, i);
+                const displayed = this.formatValue(panel.rate, this.headlineFormat(panel.rateFormat));
+                const value = tile.append("div")
+                    .attr("class", "callback-compare-value")
+                    .style("font-size", `${st.rateFontSize}px`)
+                    .style("font-family", st.rateFontFamily)
+                    .style("font-weight", st.rateWeight)
+                    .style("font-style", st.rateStyle)
+                    .style("text-decoration", st.rateDecoration)
+                    .style("color", ink)
+                    .style("line-height", "1")
+                    .style("font-feature-settings", TABULAR_NUMS)
+                    .style("white-space", "nowrap")
+                    .text(displayed);
+                if (st.neon) value.style("text-shadow", neonShadow(st.neonFor(ink), st.glow));
+                if (this.lastDisplayValues[i] !== displayed) {
+                    settle(value.node() as HTMLElement, [
+                        { opacity: 0.35, transform: "translateY(3px)" },
+                        { opacity: 1, transform: "translateY(0)" },
+                    ], { duration: 220 });
+                    this.lastDisplayValues[i] = displayed;
+                }
+            }
+            if (side.countCopy) {
+                tile.append("div")
+                    .attr("class", "callback-compare-count")
+                    .style("font-size", `${st.detailFontSize}px`)
+                    .style("font-family", st.detailFontFamily)
+                    .style("font-weight", st.detailWeight)
+                    .style("font-style", st.detailStyle)
+                    .style("text-decoration", st.detailDecoration)
+                    .style("color", st.detailColor)
+                    .style("font-feature-settings", TABULAR_NUMS)
+                    .style("white-space", "nowrap")
+                    .text(t("Visual_Compare_CountOfCohort",
+                        this.formatValue(side.countCopy.count, panel.callbackCountFormat),
+                        this.formatValue(side.countCopy.cohort, panel.totalCountFormat)));
+            }
+        });
+
+        const gap = model.gap;
+        if (!gap) return;
+        const sign = gap.difference > 0 ? "+" : gap.difference < 0 ? "\u2212" : "";
+        const magnitude = Math.abs(gap.difference);
+        const headline = gap.percentagePoints
+            ? t("Visual_Compare_PercentagePoints", `${sign}${(magnitude * 100).toFixed(1)}`)
+            : `${sign}${this.formatValue(magnitude, this.headlineFormat(gap.to.rateFormat))}`;
+        const detail: string[] = [];
+        if (gap.countDifference !== null) {
+            const n = this.formatValue(Math.abs(gap.countDifference), gap.to.callbackCountFormat);
+            detail.push(gap.countDifference > 0 ? t("Visual_Compare_More", n)
+                : gap.countDifference < 0 ? t("Visual_Compare_Fewer", n) : t("Visual_Compare_Same"));
+        }
+        if (gap.cohorts) {
+            detail.push(t("Visual_Compare_Cohorts",
+                this.formatValue(gap.cohorts[0], gap.from.totalCountFormat), this.formatValue(gap.cohorts[1], gap.to.totalCountFormat)));
+        }
+        detail.push(t("Visual_Compare_Versus", gap.to.window, gap.from.window));
+
+        // The band is filled with the later side's headline colour as the author picked it (the pane swatch, not the
+        // ink adapted for text on the panel), so the default reads like Lyra's deep teal band with white text.
+        const fill = st.hcActive ? "transparent" : st.paneRateHex(data.panels.length - 1);
+        const ink = st.hcActive ? st.hcColor : contrastInk(fill, "#000000", "#ffffff");
+        const band = container.append("div")
+            .attr("class", "callback-compare-gap")
+            .attr("role", "note")
+            .style("background", fill)
+            .style("color", ink)
+            .style("border-radius", `${st.panelRadius}px`)
+            .style("padding", `${st.panelPad}px`)
+            .style("box-sizing", "border-box")
+            .style("width", "100%")
+            .style("display", "flex")
+            .style("flex-direction", "column")
+            .style("gap", "6px");
+        if (st.hcActive) band.style("border", `${st.hcBorder}px solid ${st.hcColor}`);
+        else if (st.neon) band.style("box-shadow", neonShadow(st.neonFor(fill), st.glow));
+        band.append("div")
+            .attr("class", "callback-compare-gap-value")
+            .style("font-size", `${Math.max(14, Math.round(st.rateFontSize * 0.8))}px`)
+            .style("font-family", st.rateFontFamily)
+            .style("font-weight", "700")
+            .style("line-height", "1.1")
+            .style("font-feature-settings", TABULAR_NUMS)
+            .text(headline);
+        band.append("div")
+            .attr("class", "callback-compare-gap-detail")
+            .style("font-size", `${Math.max(st.detailFontSize, 11)}px`)
+            .style("font-family", st.detailFontFamily)
+            .style("font-feature-settings", TABULAR_NUMS)
+            .text(detail.join(" \u00b7 "));
     }
 
     /**

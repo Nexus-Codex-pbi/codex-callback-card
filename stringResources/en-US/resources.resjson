@@ -1,4 +1,11 @@
 {
-    "Visual_RowLimit": "Showing the first {0} of {1} rows.",
-  "Visual_Short_Description": "Side-by-side comparison panels with headline metric, supporting values, and highlight accent."
+  "Visual_RowLimit": "Showing the first {0} of {1} rows.",
+  "Visual_Short_Description": "Side-by-side comparison panels with headline metric, supporting values, and highlight accent.",
+  "Visual_Compare_CountOfCohort": "{0} of {1}",
+  "Visual_Compare_PercentagePoints": "{0} percentage points",
+  "Visual_Compare_Versus": "{0} vs {1}",
+  "Visual_Compare_More": "{0} more",
+  "Visual_Compare_Fewer": "{0} fewer",
+  "Visual_Compare_Same": "No change in count",
+  "Visual_Compare_Cohorts": "Cohorts differ: {0} vs {1}"
 }
